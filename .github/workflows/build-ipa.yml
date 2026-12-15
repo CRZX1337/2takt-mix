@@ -14,7 +14,9 @@ concurrency:
 jobs:
   build:
     name: Build 2Takt Mix
-    runs-on: macos-26
+    # macos-15-arm64 ships Xcode 26.x too and has far more spare capacity
+    # than the macos-26 preview pool (which regularly fails to acquire a runner).
+    runs-on: macos-15
 
     steps:
       - name: Check out
