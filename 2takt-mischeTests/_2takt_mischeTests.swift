@@ -152,3 +152,161 @@ struct RatioStoreTests {
         #expect(MixFormat.percent(forRatio: 33) == "2,9 %")
     }
 }
+
+struct ContainerStoreTests {
+    private func store() -> ContainerStore {
+        let defaults = UserDefaults(suiteName: "containers.tests.\(UUID().uuidString)")!
+        return ContainerStore(defaults: defaults)
+    }
+
+    @Test func shipsWithTheDefaults() {
+        let store = store()
+        #expect(store.containers.map(\.name) == ["5-L-Kanister", "20-L-Kanister", "10-L-Mischkanne", "Piaggio Sfera"])
+        #expect(store.containers.map(\.capacity) == [5, 20, 10, 5.2])
+        #expect(store.containers.allSatisfy { $0.level == 1 })
+    }
+
+    @Test func remainingIsCapacityTimesLevel() {
+        let store = store()
+        let item = store.containers[1]
+        store.setLevel(0.25, for: item.id)
+        #expect(store.container(id: item.id)?.remaining == 5)
+
+        store.setLevel(2, for: item.id)
+        #expect(store.container(id: item.id)?.level == 1)
+        store.setLevel(-1, for: item.id)
+        #expect(store.container(id: item.id)?.level == 0)
+    }
+
+    @Test func addsRenamesAndDeletes() {
+        let store = store()
+        #expect(store.add(name: "  Werkstatt-Tank ", capacity: 6.5) == nil)
+        let added = store.containers.last
+        #expect(added?.name == "Werkstatt-Tank")
+        #expect(added?.capacity == 6.5)
+        #expect(added?.level == 1)
+
+        #expect(store.add(name: "  ", capacity: 5) == .missingName)
+        #expect(store.add(name: "Zu groß", capacity: 0) == .capacityOutOfRange)
+        #expect(store.add(name: "Zu groß", capacity: 2000) == .capacityOutOfRange)
+
+        let id = added!.id
+        #expect(store.rename(id, to: "Kettensägen-Tank") == nil)
+        #expect(store.container(id: id)?.name == "Kettensägen-Tank")
+        #expect(store.rename(id, to: "") == .missingName)
+
+        store.delete(id)
+        #expect(store.container(id: id) == nil)
+        #expect(store.containers.count == 4)
+    }
+
+    @Test func levelAndChangesSurviveARelaunch() {
+        let defaults = UserDefaults(suiteName: "containers.tests.\(UUID().uuidString)")!
+        let first = ContainerStore(defaults: defaults)
+        let sfera = first.containers.first { $0.name == "Piaggio Sfera" }!
+        first.setLevel(0.5, for: sfera.id)
+
+        let second = ContainerStore(defaults: defaults)
+        #expect(second.containers.count == 4)
+        #expect(second.container(id: sfera.id)?.level == 0.5)
+        #expect(second.container(id: sfera.id)?.remaining == 2.6)
+    }
+}
+
+struct FillFuelTests {
+    private func model() -> PremixModel {
+        let defaults = UserDefaults(suiteName: "fill.tests.\(UUID().uuidString)")!
+        return PremixModel(defaults: defaults)
+    }
+
+    @Test func fillsFuelInLitresAndComputesOil() {
+        let model = model()
+        model.fillFuel(litres: 3.75)
+        #expect(model.direction == .fuelToOil)
+        #expect(abs(model.amount - 3.75) < 0.0001)
+        #expect(abs(model.oilMillilitres - 75) < 0.0001)
+    }
+
+    @Test func fillsFuelInMillilitresAndGallons() {
+        let model = model()
+        model.setUsesMillilitres(true)
+        model.fillFuel(litres: 2)
+        #expect(abs(model.amount - 2000) < 0.0001)
+
+        model.setUnitSystem(.imperial)
+        model.fillFuel(litres: 3.785_411_784)
+        #expect(abs(model.amount - 1) < 0.0001)
+    }
+
+    @Test func fillsFuelWhenTheCalculatorWasReversed() {
+        let model = model()
+        model.setRatio(40)
+        model.flip()
+        #expect(model.direction == .oilToFuel)
+
+        model.fillFuel(litres: 5)
+        #expect(model.direction == .fuelToOil)
+        #expect(abs(model.amount - 5) < 0.0001)
+        #expect(abs(model.oilMillilitres - 125) < 0.0001)
+    }
+}
+
+struct MixHistoryStoreTests {
+    private func store() -> MixHistoryStore {
+        let defaults = UserDefaults(suiteName: "history.tests.\(UUID().uuidString)")!
+        return MixHistoryStore(defaults: defaults)
+    }
+
+    @Test func confirmedMixesAreListedNewestFirst() {
+        let store = store()
+        let early = Date(timeIntervalSince1970: 1_000)
+        let late = Date(timeIntervalSince1970: 2_000)
+
+        #expect(store.confirm(ratio: 50, fuelLitres: 5, oilMillilitres: 100, at: early) != nil)
+        #expect(store.confirm(ratio: 40, fuelLitres: 10, oilMillilitres: 250, at: late) != nil)
+
+        #expect(store.records.map(\.ratio) == [40, 50])
+        #expect(store.records.first?.fuelLitres == 10)
+        #expect(store.records.first?.oilMillilitres == 250)
+        #expect(store.records.last?.date == early)
+    }
+
+    @Test func emptyOrNegativeMixesAreNotSaved() {
+        let store = store()
+        #expect(store.confirm(ratio: 50, fuelLitres: 0, oilMillilitres: 0) == nil)
+        #expect(store.confirm(ratio: 50, fuelLitres: -5, oilMillilitres: 100) == nil)
+        #expect(store.confirm(ratio: 0, fuelLitres: 5, oilMillilitres: 100) == nil)
+        #expect(store.records.isEmpty)
+    }
+
+    @Test func deleteCanBeRestoredInOrder() {
+        let store = store()
+        let a = store.confirm(ratio: 25, fuelLitres: 1, oilMillilitres: 40, at: Date(timeIntervalSince1970: 1_000))!
+        _ = store.confirm(ratio: 50, fuelLitres: 5, oilMillilitres: 100, at: Date(timeIntervalSince1970: 2_000))!
+        _ = store.confirm(ratio: 66, fuelLitres: 2, oilMillilitres: 30.3, at: Date(timeIntervalSince1970: 3_000))!
+
+        store.delete(a.id)
+        #expect(store.records.count == 2)
+        #expect(store.records.map(\.ratio) == [66, 50])
+
+        store.restore(a)
+        #expect(store.records.map(\.ratio) == [66, 50, 25])
+
+        store.restore(a)
+        #expect(store.records.count == 3)
+    }
+
+    @Test func historySurvivesRelaunchAndCanBeCleared() {
+        let defaults = UserDefaults(suiteName: "history.tests.\(UUID().uuidString)")!
+        let first = MixHistoryStore(defaults: defaults)
+        first.confirm(ratio: 33, fuelLitres: 3.3, oilMillilitres: 100)
+
+        let second = MixHistoryStore(defaults: defaults)
+        #expect(second.records.count == 1)
+        #expect(second.records.first?.ratio == 33)
+
+        second.clearAll()
+        let third = MixHistoryStore(defaults: defaults)
+        #expect(third.records.isEmpty)
+    }
+}

@@ -5,6 +5,9 @@ Mischungsrechner für Zweitakt-Motoren ohne Ölpumpe – iOS-App in SwiftUI mit 
 - Vorgaben 1:25, 1:33, 1:40, 1:50, 1:66 und 1:100, jeweils mit Ölanteil in Prozent
 - Eigene Mischungen mit Namen anlegen, bearbeiten und löschen (1:2 bis 1:500)
 - Bis zu vier Favoriten, die vorn in der Mischungsleiste stehen
+- Behälter mit Name, Kapazität und Füllstand-Regler (5-L- und 20-L-Kanister, 10-L-Mischkanne, Piaggio Sfera) – ein Tipp übernimmt die Restmenge in den Rechner
+- Verlauf bestätigter Gemische, nach Tagen gruppiert, mit Wiederverwenden, Wischen zum Löschen samt Rückgängig und „Alle löschen“ im Menü
+- Öl-Tabelle mit allen Verhältnissen für 1 bis 20 Liter, aktuelle Mischung hervorgehoben, Zellen übernehmen Mischung und Menge in den Rechner
 - Rechnen in beide Richtungen: Benzin → Öl und Öl → Benzin
 - Metrisch (Liter/ml) und US (Gallone/fl oz)
 - Die letzte Auswahl bleibt über einen Neustart erhalten

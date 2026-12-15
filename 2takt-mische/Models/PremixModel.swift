@@ -106,6 +106,14 @@ final class PremixModel {
         save()
     }
 
+    /// Take the fuel a container still holds into the calculator, as the fuel side.
+    func fillFuel(litres: Double) {
+        guard litres.isFinite, litres >= 0 else { return }
+        direction = .fuelToOil
+        amount = litres / inputUnit.litres
+        save()
+    }
+
     func setUnitSystem(_ newValue: UnitSystem) {
         guard newValue != unitSystem else { return }
         let inLitres = amount * inputUnit.litres

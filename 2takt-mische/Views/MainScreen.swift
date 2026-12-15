@@ -8,7 +8,14 @@ import SwiftUI
 struct MainScreen: View {
     @State private var model = PremixModel()
     @State private var store = RatioStore()
+    @State private var containers = ContainerStore()
+    @State private var history = MixHistoryStore()
     @State private var showsRatios = false
+    @State private var showsContainers = false
+    @State private var showsHistory = false
+    @State private var showsTable = false
+    @State private var justSaved = false
+    @State private var savedTick = 0
     /// What is typed on the keypad. Empty means the field shows the stored amount.
     @State private var entry = ""
 
@@ -59,10 +66,54 @@ struct MainScreen: View {
         .sensoryFeedback(.impact(flexibility: .soft), trigger: model.direction)
         .sensoryFeedback(.selection, trigger: model.unitSystem)
         .sensoryFeedback(.selection, trigger: model.usesMillilitres)
+        .sensoryFeedback(.success, trigger: savedTick)
+        .task(id: savedTick) {
+            guard savedTick > 0 else { return }
+            try? await Task.sleep(for: .seconds(1.6))
+            guard !Task.isCancelled else { return }
+            withAnimation(.snappy(duration: 0.25)) {
+                justSaved = false
+            }
+        }
         .sheet(isPresented: $showsRatios) {
             ManageRatiosSheet(store: store, selection: model.ratio) { ratio in
                 entry = ""
                 model.setRatio(ratio)
+            }
+            .presentationBackground { Backdrop() }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showsContainers) {
+            ContainersSheet(store: containers) { litres in
+                entry = ""
+                withAnimation(.snappy(duration: 0.3)) {
+                    model.fillFuel(litres: litres)
+                }
+            }
+            .presentationBackground { Backdrop() }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showsHistory) {
+            HistorySheet(store: history, ratios: store) { record in
+                entry = ""
+                withAnimation(.snappy(duration: 0.3)) {
+                    model.setRatio(record.ratio)
+                    model.fillFuel(litres: record.fuelLitres)
+                }
+            }
+            .presentationBackground { Backdrop() }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showsTable) {
+            OilTableSheet(ratios: store, selection: model.ratio) { ratio, litres in
+                entry = ""
+                withAnimation(.snappy(duration: 0.3)) {
+                    model.setRatio(ratio)
+                    model.fillFuel(litres: litres)
+                }
             }
             .presentationBackground { Backdrop() }
             .presentationDetents([.large])
@@ -81,6 +132,8 @@ struct MainScreen: View {
 
             Spacer(minLength: 0)
 
+            tableButton
+
             GlassSegmented(
                 segments: [
                     Segment(value: UnitSystem.metric, label: "Metrisch"),
@@ -94,6 +147,21 @@ struct MainScreen: View {
             .frame(width: 146)
             .layoutPriority(1)
         }
+    }
+
+    private var tableButton: some View {
+        Button {
+            showsTable = true
+        } label: {
+            Image(systemName: "tablecells")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 36, height: 36)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel("Öl-Tabelle")
     }
 
     // MARK: - Amount
@@ -110,6 +178,8 @@ struct MainScreen: View {
                     .foregroundStyle(.secondary)
 
                 Spacer(minLength: 8)
+
+                containersButton
 
                 if model.unitSystem == .metric && model.direction == .fuelToOil {
                     GlassSegmented(
@@ -159,6 +229,26 @@ struct MainScreen: View {
         }
     }
 
+    private var containersButton: some View {
+        Button {
+            showsContainers = true
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "fuelpump.fill")
+                    .font(.system(size: 11, weight: .bold))
+                Text("Behälter")
+                    .font(.system(.caption, design: .rounded).weight(.semibold))
+            }
+            .foregroundStyle(Theme.labelAccent(for: scheme))
+            .padding(.horizontal, 11)
+            .padding(.vertical, 8)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .accessibilityLabel("Behälter")
+    }
+
     private var stepper: some View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
@@ -201,6 +291,7 @@ struct MainScreen: View {
 
                 Spacer(minLength: 4)
 
+                historyButton
                 flipButton
             }
 
@@ -222,6 +313,8 @@ struct MainScreen: View {
             Text(mixSummary)
                 .font(.footnote)
                 .foregroundStyle(.tertiary)
+
+            confirmButton
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
@@ -255,6 +348,63 @@ struct MainScreen: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Andersherum rechnen")
+    }
+
+    private var historyButton: some View {
+        Button {
+            showsHistory = true
+        } label: {
+            Image(systemName: "clock.arrow.circlepath")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Theme.labelAccent(for: scheme))
+                .frame(width: 30, height: 30)
+                .background(
+                    Circle()
+                        .fill(Theme.accent.opacity(scheme == .dark ? 0.22 : 0.15))
+                )
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Verlauf")
+    }
+
+    private var canConfirm: Bool {
+        model.fuelLitres > 0 && model.oilMillilitres > 0
+    }
+
+    private var confirmButton: some View {
+        Button {
+            confirmMix()
+        } label: {
+            Label(
+                justSaved ? "Gespeichert" : "Gemisch merken",
+                systemImage: justSaved ? "checkmark" : "bookmark"
+            )
+            .font(.system(.subheadline, design: .rounded).weight(.bold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+            .background(Capsule(style: .continuous).fill(Theme.accentFill))
+            .contentShape(.capsule)
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .disabled(!canConfirm)
+        .opacity(canConfirm ? 1 : 0.45)
+        .animation(.snappy(duration: 0.25), value: justSaved)
+        .accessibilityLabel(justSaved ? "Gemisch gespeichert" : "Gemisch merken")
+    }
+
+    private func confirmMix() {
+        guard canConfirm else { return }
+        history.confirm(
+            ratio: model.ratio,
+            fuelLitres: model.fuelLitres,
+            oilMillilitres: model.oilMillilitres
+        )
+        savedTick += 1
+        withAnimation(.snappy(duration: 0.25)) {
+            justSaved = true
+        }
     }
 
     /// "1:50 · 2 % · 5 L Benzin", with the user's own name when it has one.
@@ -320,3 +470,13 @@ struct MainScreen: View {
 #Preview {
     MainScreen()
 }
+
+/// Sinks a little while it is pressed, for buttons that are not glass.
+private struct PressScaleButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.snappy(duration: 0.18), value: configuration.isPressed)
+    }
+}
+
