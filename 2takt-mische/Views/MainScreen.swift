@@ -18,12 +18,19 @@ struct MainScreen: View {
     @State private var savedTick = 0
     /// What is typed on the keypad. Empty means the field shows the stored amount.
     @State private var entry = ""
+    /// Which stepper button is held, so the two circles can merge while it is.
+    @State private var steppingKey: Int?
 
     @Environment(\.colorScheme) private var scheme
 
+    /// The backdrop stops drifting while a sheet covers it.
+    private var showsSheet: Bool {
+        showsRatios || showsContainers || showsHistory || showsTable
+    }
+
     var body: some View {
         ZStack {
-            Backdrop()
+            Backdrop(paused: showsSheet)
 
             VStack(spacing: 0) {
                 ScrollView {
@@ -63,6 +70,7 @@ struct MainScreen: View {
             }
         }
         .sensoryFeedback(.selection, trigger: model.ratio)
+        .sensoryFeedback(.selection, trigger: model.amount)
         .sensoryFeedback(.impact(flexibility: .soft), trigger: model.direction)
         .sensoryFeedback(.selection, trigger: model.unitSystem)
         .sensoryFeedback(.selection, trigger: model.usesMillilitres)
@@ -71,7 +79,7 @@ struct MainScreen: View {
             guard savedTick > 0 else { return }
             try? await Task.sleep(for: .seconds(1.6))
             guard !Task.isCancelled else { return }
-            withAnimation(.snappy(duration: 0.25)) {
+            withAnimation(Theme.spring) {
                 justSaved = false
             }
         }
@@ -87,7 +95,7 @@ struct MainScreen: View {
         .sheet(isPresented: $showsContainers) {
             ContainersSheet(store: containers) { litres in
                 entry = ""
-                withAnimation(.snappy(duration: 0.3)) {
+                withAnimation(Theme.spring) {
                     model.fillFuel(litres: litres)
                 }
             }
@@ -98,7 +106,7 @@ struct MainScreen: View {
         .sheet(isPresented: $showsHistory) {
             HistorySheet(store: history, ratios: store) { record in
                 entry = ""
-                withAnimation(.snappy(duration: 0.3)) {
+                withAnimation(Theme.spring) {
                     model.setRatio(record.ratio)
                     model.fillFuel(litres: record.fuelLitres)
                 }
@@ -110,7 +118,7 @@ struct MainScreen: View {
         .sheet(isPresented: $showsTable) {
             OilTableSheet(ratios: store, selection: model.ratio) { ratio, litres in
                 entry = ""
-                withAnimation(.snappy(duration: 0.3)) {
+                withAnimation(Theme.spring) {
                     model.setRatio(ratio)
                     model.fillFuel(litres: litres)
                 }
@@ -132,19 +140,23 @@ struct MainScreen: View {
 
             Spacer(minLength: 0)
 
-            tableButton
+            GlassEffectContainer(spacing: 5) {
+                HStack(spacing: 8) {
+                    tableButton
 
-            GlassSegmented(
-                segments: [
-                    Segment(value: UnitSystem.metric, label: "Metrisch"),
-                    Segment(value: UnitSystem.imperial, label: "US")
-                ],
-                selection: model.unitSystem
-            ) { system in
-                entry = ""
-                model.setUnitSystem(system)
+                    GlassSegmented(
+                        segments: [
+                            Segment(value: UnitSystem.metric, label: "Metrisch"),
+                            Segment(value: UnitSystem.imperial, label: "US")
+                        ],
+                        selection: model.unitSystem
+                    ) { system in
+                        entry = ""
+                        model.setUnitSystem(system)
+                    }
+                    .frame(width: 146)
+                }
             }
-            .frame(width: 146)
             .layoutPriority(1)
         }
     }
@@ -172,61 +184,71 @@ struct MainScreen: View {
                 Image(systemName: model.direction == .fuelToOil ? "fuelpump.fill" : "drop.fill")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(Theme.labelAccent(for: scheme))
+                    .contentTransition(.symbolEffect(.replace))
 
                 Text(model.direction == .fuelToOil ? "Benzin" : "Öl")
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
                     .foregroundStyle(.secondary)
+                    .contentTransition(.interpolate)
 
                 Spacer(minLength: 8)
 
-                containersButton
+                GlassEffectContainer(spacing: 5) {
+                    HStack(spacing: 8) {
+                        containersButton
 
-                if model.unitSystem == .metric && model.direction == .fuelToOil {
-                    GlassSegmented(
-                        segments: [
-                            Segment(value: false, label: "Liter"),
-                            Segment(value: true, label: "ml")
-                        ],
-                        selection: model.usesMillilitres
-                    ) { flag in
-                        entry = ""
-                        model.setUsesMillilitres(flag)
+                        if model.unitSystem == .metric && model.direction == .fuelToOil {
+                            GlassSegmented(
+                                segments: [
+                                    Segment(value: false, label: "Liter"),
+                                    Segment(value: true, label: "ml")
+                                ],
+                                selection: model.usesMillilitres
+                            ) { flag in
+                                entry = ""
+                                model.setUsesMillilitres(flag)
+                            }
+                            .frame(width: 116)
+                        } else {
+                            Text(model.inputUnit.symbol == "ml" ? "Milliliter" : model.inputUnit.symbol)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
                     }
-                    .frame(width: 116)
-                } else {
-                    Text(model.inputUnit.symbol == "ml" ? "Milliliter" : model.inputUnit.symbol)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
                 }
             }
+            .animation(Theme.spring, value: model.direction)
 
             HStack(alignment: .lastTextBaseline, spacing: 0) {
                 Text(displayedAmount)
                     .font(.system(size: 58, weight: .bold, design: .rounded))
                     .monospacedDigit()
+                    .tracking(-1)
                     .lineLimit(1)
                     .minimumScaleFactor(0.45)
-                    .contentTransition(.numericText())
-                    .animation(.snappy(duration: 0.18), value: displayedAmount)
+                    .contentTransition(.numericText(value: model.amount))
+                    .animation(Theme.snap, value: displayedAmount)
                     .overlay(alignment: .bottom) {
                         Capsule()
                             .fill(Theme.labelAccent(for: scheme))
                             .frame(height: 3)
                             .offset(y: 3)
                             .opacity(entry.isEmpty ? 0 : 1)
-                            .animation(.snappy(duration: 0.18), value: entry.isEmpty)
+                            .animation(Theme.snap, value: entry.isEmpty)
                     }
 
                 Text(model.inputUnit.symbol)
                     .font(.system(.title3, design: .rounded).weight(.medium))
                     .foregroundStyle(.secondary)
                     .padding(.leading, 6)
+                    .contentTransition(.interpolate)
 
                 Spacer(minLength: 10)
 
                 stepper
             }
         }
+        .animation(Theme.spring, value: model.inputUnit)
     }
 
     private var containersButton: some View {
@@ -250,21 +272,27 @@ struct MainScreen: View {
     }
 
     private var stepper: some View {
-        GlassEffectContainer(spacing: 8) {
+        GlassEffectContainer(spacing: steppingKey == nil ? 4 : 18) {
             HStack(spacing: 8) {
-                stepButton(symbol: "minus", label: "Weniger") {
+                stepButton(symbol: "minus", label: "Weniger", id: 0) {
                     entry = ""
                     model.step(by: -1)
                 }
-                stepButton(symbol: "plus", label: "Mehr") {
+                stepButton(symbol: "plus", label: "Mehr", id: 1) {
                     entry = ""
                     model.step(by: 1)
                 }
             }
         }
+        .animation(Theme.merge, value: steppingKey)
     }
 
-    private func stepButton(symbol: String, label: String, action: @escaping () -> Void) -> some View {
+    private func stepButton(
+        symbol: String,
+        label: String,
+        id: Int,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .semibold))
@@ -272,7 +300,13 @@ struct MainScreen: View {
                 .frame(width: 42, height: 42)
                 .contentShape(.circle)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressButtonStyle { pressed in
+            if pressed {
+                steppingKey = id
+            } else if steppingKey == id {
+                steppingKey = nil
+            }
+        })
         .glassEffect(.regular.interactive(), in: .circle)
         .accessibilityLabel(label)
     }
@@ -282,12 +316,17 @@ struct MainScreen: View {
     private var resultCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 8) {
-                Label(
-                    model.direction == .fuelToOil ? "Öl dazugeben" : "Benzin dazugeben",
-                    systemImage: model.direction == .fuelToOil ? "drop.fill" : "fuelpump.fill"
-                )
+                HStack(spacing: 6) {
+                    Image(systemName: model.direction == .fuelToOil ? "drop.fill" : "fuelpump.fill")
+                        .foregroundStyle(Theme.labelAccent(for: scheme))
+                        .contentTransition(.symbolEffect(.replace))
+
+                    Text(model.direction == .fuelToOil ? "Öl dazugeben" : "Benzin dazugeben")
+                        .contentTransition(.interpolate)
+                }
                 .font(.system(.subheadline, design: .rounded).weight(.semibold))
                 .foregroundStyle(.secondary)
+                .animation(Theme.spring, value: model.direction)
 
                 Spacer(minLength: 4)
 
@@ -299,20 +338,25 @@ struct MainScreen: View {
                 Text(model.resultText)
                     .font(.system(size: 46, weight: .bold, design: .rounded))
                     .monospacedDigit()
+                    .tracking(-0.5)
                     .lineLimit(1)
                     .minimumScaleFactor(0.45)
                     .foregroundStyle(Theme.labelAccent(for: scheme))
-                    .contentTransition(.numericText())
-                    .animation(.snappy(duration: 0.25), value: model.resultText)
+                    .contentTransition(.numericText(value: model.resultValue))
+                    .animation(Theme.spring, value: model.resultValue)
 
                 Text(model.resultUnit.symbol)
                     .font(.system(.title3, design: .rounded).weight(.semibold))
                     .foregroundStyle(.secondary)
+                    .contentTransition(.interpolate)
+                    .animation(Theme.spring, value: model.resultUnit)
             }
 
             Text(mixSummary)
                 .font(.footnote)
                 .foregroundStyle(.tertiary)
+                .contentTransition(.interpolate)
+                .animation(Theme.snap, value: mixSummary)
 
             confirmButton
         }
@@ -322,12 +366,13 @@ struct MainScreen: View {
             .regular.tint(Theme.accent.opacity(scheme == .dark ? 0.15 : 0.09)),
             in: .rect(cornerRadius: 28)
         )
+        .animation(Theme.spring, value: model.direction)
     }
 
     private var flipButton: some View {
         Button {
             entry = ""
-            withAnimation(.snappy(duration: 0.3)) {
+            withAnimation(Theme.spring) {
                 model.flip()
             }
         } label: {
@@ -376,21 +421,26 @@ struct MainScreen: View {
         Button {
             confirmMix()
         } label: {
-            Label(
-                justSaved ? "Gespeichert" : "Gemisch merken",
-                systemImage: justSaved ? "checkmark" : "bookmark"
-            )
+            HStack(spacing: 7) {
+                Image(systemName: justSaved ? "checkmark" : "bookmark")
+                    .contentTransition(.symbolEffect(.replace))
+
+                Text(justSaved ? "Gespeichert" : "Gemisch merken")
+                    .contentTransition(.interpolate)
+            }
             .font(.system(.subheadline, design: .rounded).weight(.bold))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
-            .frame(height: 44)
-            .background(Capsule(style: .continuous).fill(Theme.accentFill))
+            .frame(height: 46)
             .contentShape(.capsule)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(.glassProminent)
+        .buttonBorderShape(.capsule)
+        .tint(Theme.accentFill)
         .disabled(!canConfirm)
         .opacity(canConfirm ? 1 : 0.45)
-        .animation(.snappy(duration: 0.25), value: justSaved)
+        .animation(Theme.spring, value: justSaved)
+        .animation(Theme.spring, value: canConfirm)
         .accessibilityLabel(justSaved ? "Gemisch gespeichert" : "Gemisch merken")
     }
 
@@ -402,7 +452,7 @@ struct MainScreen: View {
             oilMillilitres: model.oilMillilitres
         )
         savedTick += 1
-        withAnimation(.snappy(duration: 0.25)) {
+        withAnimation(Theme.spring) {
             justSaved = true
         }
     }
@@ -469,14 +519,5 @@ struct MainScreen: View {
 
 #Preview {
     MainScreen()
-}
-
-/// Sinks a little while it is pressed, for buttons that are not glass.
-private struct PressScaleButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.snappy(duration: 0.18), value: configuration.isPressed)
-    }
 }
 

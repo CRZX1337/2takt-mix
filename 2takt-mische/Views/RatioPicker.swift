@@ -13,11 +13,14 @@ struct RatioPicker: View {
     let action: (Int) -> Void
     let onManage: () -> Void
 
+    @State private var held: Int?
+    @Namespace private var glass
+
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         ScrollView(.horizontal) {
-            GlassEffectContainer(spacing: 6) {
+            GlassEffectContainer(spacing: held == nil ? 4 : 16) {
                 HStack(spacing: 8) {
                     ForEach(store.pickerValues, id: \.self) { ratio in
                         chip(for: ratio)
@@ -25,8 +28,9 @@ struct RatioPicker: View {
                     manageChip
                 }
                 .padding(.vertical, 2)
-                .animation(.snappy(duration: 0.3), value: store.pickerValues)
             }
+            .animation(Theme.merge, value: held)
+            .animation(Theme.spring, value: store.pickerValues)
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
@@ -44,6 +48,7 @@ struct RatioPicker: View {
                         Image(systemName: "star.fill")
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(isSelected ? Theme.labelAccent(for: scheme) : Theme.accent)
+                            .transition(.scale(scale: 0.4).combined(with: .opacity))
                     }
                     Text("1:\(ratio)")
                         .font(.system(.headline, design: .rounded).weight(isSelected ? .bold : .medium))
@@ -59,16 +64,23 @@ struct RatioPicker: View {
             .padding(.vertical, 8)
             .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressButtonStyle { pressed in
+            if pressed {
+                held = ratio
+            } else if held == ratio {
+                held = nil
+            }
+        })
         .glassEffect(
             isSelected
                 ? .regular.tint(Theme.accent.opacity(scheme == .dark ? 0.42 : 0.30)).interactive()
                 : .regular.interactive(),
             in: .capsule
         )
-        .scaleEffect(isSelected ? 1.0 : 0.97)
-        .animation(.snappy(duration: 0.3), value: selection)
-        .animation(.snappy(duration: 0.3), value: store.favourites)
+        .glassEffectID(ratio, in: glass)
+        .scaleEffect(isSelected ? 1.0 : 0.96)
+        .animation(Theme.bouncy, value: selection)
+        .animation(Theme.spring, value: store.favourites)
         .accessibilityLabel(accessibilityLabel(for: ratio))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -88,8 +100,9 @@ struct RatioPicker: View {
             .padding(.vertical, 16)
             .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressButtonStyle { _ in })
         .glassEffect(.regular.interactive(), in: .capsule)
+        .glassEffectID("manage", in: glass)
         .accessibilityLabel("Mischungen verwalten")
     }
 

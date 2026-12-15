@@ -18,6 +18,20 @@ enum Theme {
             ? Color(red: 1.0, green: 0.66, blue: 0.34)
             : Color(red: 0.68, green: 0.24, blue: 0.01)
     }
+
+    // MARK: - Motion
+
+    /// The spring for most movements.
+    static let spring = Animation.spring(response: 0.36, dampingFraction: 0.80)
+
+    /// A livelier spring for small things that pop.
+    static let bouncy = Animation.spring(response: 0.34, dampingFraction: 0.62)
+
+    /// Short and crisp, for rolling digits and small state changes.
+    static let snap = Animation.snappy(duration: 0.22, extraBounce: 0.02)
+
+    /// Slow and smooth, for glass that merges and splits again.
+    static let merge = Animation.spring(response: 0.42, dampingFraction: 0.74)
 }
 
 extension Color {

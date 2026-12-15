@@ -123,7 +123,7 @@ struct ManageRatiosSheet: View {
                     .transition(.opacity)
             }
         }
-        .animation(.snappy(duration: 0.25), value: addIssue)
+        .animation(Theme.snap, value: addIssue)
         .onChange(of: newRatio) { _, _ in addIssue = nil }
     }
 
@@ -141,7 +141,7 @@ struct ManageRatiosSheet: View {
         .glassEffect(.regular.tint(Theme.accentFill).interactive(), in: .circle)
         .disabled(newRatio.isEmpty)
         .opacity(newRatio.isEmpty ? 0.45 : 1)
-        .animation(.snappy(duration: 0.2), value: newRatio.isEmpty)
+        .animation(Theme.snap, value: newRatio.isEmpty)
         .accessibilityLabel("Mischung hinzufügen")
     }
 
@@ -167,8 +167,8 @@ struct ManageRatiosSheet: View {
                 row(for: ratio)
             }
         }
-        .animation(.snappy(duration: 0.28), value: store.manageValues)
-        .animation(.snappy(duration: 0.28), value: editing)
+        .animation(Theme.spring, value: store.manageValues)
+        .animation(Theme.spring, value: editing)
     }
 
     @ViewBuilder
@@ -187,7 +187,7 @@ struct ManageRatiosSheet: View {
 
         return HStack(spacing: 8) {
             Button {
-                withAnimation(.snappy(duration: 0.28)) {
+                withAnimation(Theme.spring) {
                     store.toggleFavourite(ratio)
                 }
             } label: {
@@ -294,7 +294,7 @@ struct ManageRatiosSheet: View {
             }
             .padding(.horizontal, 4)
         }
-        .animation(.snappy(duration: 0.25), value: editIssue)
+        .animation(Theme.snap, value: editIssue)
         .onChange(of: editRatio) { _, _ in editIssue = nil }
     }
 
@@ -347,7 +347,7 @@ struct ManageRatiosSheet: View {
         addIssue = issue
         guard issue == nil else { return }
 
-        withAnimation(.snappy(duration: 0.28)) {
+        withAnimation(Theme.spring) {
             newRatio = ""
             newLabel = ""
         }
@@ -355,7 +355,7 @@ struct ManageRatiosSheet: View {
     }
 
     private func beginEdit(_ item: CustomRatio) {
-        withAnimation(.snappy(duration: 0.28)) {
+        withAnimation(Theme.spring) {
             editing = item
             editRatio = "\(item.value)"
             editLabel = item.label
@@ -365,7 +365,7 @@ struct ManageRatiosSheet: View {
     }
 
     private func endEdit() {
-        withAnimation(.snappy(duration: 0.28)) {
+        withAnimation(Theme.spring) {
             editing = nil
             editIssue = nil
         }
@@ -389,7 +389,7 @@ struct ManageRatiosSheet: View {
     }
 
     private func remove(_ item: CustomRatio) {
-        withAnimation(.snappy(duration: 0.28)) {
+        withAnimation(Theme.spring) {
             store.delete(item.id)
             if editing?.id == item.id {
                 editing = nil

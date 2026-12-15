@@ -5,11 +5,15 @@
 
 import SwiftUI
 
-/// The in-app number pad: digits, a decimal comma and delete.
+/// The in-app number pad. The keys are glass that merges into one liquid
+/// shape around the key held down, and splits apart again on release.
 struct Keypad: View {
     let onDigit: (Int) -> Void
     let onComma: () -> Void
     let onDelete: () -> Void
+
+    @State private var held: Key?
+    @Namespace private var glass
 
     private enum Key: Hashable {
         case digit(Int)
@@ -25,7 +29,7 @@ struct Keypad: View {
     ]
 
     var body: some View {
-        GlassEffectContainer(spacing: 9) {
+        GlassEffectContainer(spacing: held == nil ? 4 : 18) {
             VStack(spacing: 9) {
                 ForEach(Self.rows.indices, id: \.self) { rowIndex in
                     HStack(spacing: 9) {
@@ -36,6 +40,7 @@ struct Keypad: View {
                 }
             }
         }
+        .animation(Theme.merge, value: held)
         .padding(.horizontal, 18)
         .padding(.top, 6)
         .padding(.bottom, 4)
@@ -65,8 +70,15 @@ struct Keypad: View {
             .frame(height: 54)
             .contentShape(.rect(cornerRadius: 16))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressButtonStyle { pressed in
+            if pressed {
+                held = key
+            } else if held == key {
+                held = nil
+            }
+        })
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
+        .glassEffectID(key, in: glass)
         .accessibilityLabel(accessibilityLabel(for: key))
     }
 

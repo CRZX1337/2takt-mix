@@ -6,9 +6,15 @@
 import SwiftUI
 
 /// The surface the glass sits on: graphite with a warm glow in dark mode,
-/// warm paper with a light peach glow in light mode.
+/// warm paper with a light peach glow in light mode. The glow drifts slowly,
+/// so the glass always has something alive to refract.
 struct Backdrop: View {
+    /// Stops the drift while something covers the backdrop.
+    var paused = false
+
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     private var colors: [Color] {
         scheme == .dark
@@ -25,16 +31,19 @@ struct Backdrop: View {
     }
 
     var body: some View {
-        MeshGradient(
-            width: 3,
-            height: 3,
-            points: [
-                [0.0, 0.0], [0.5, 0.0], [1.0, 0.0],
-                [0.0, 0.5], [0.55, 0.5], [1.0, 0.55],
-                [0.0, 1.0], [0.45, 1.0], [1.0, 1.0]
-            ],
-            colors: colors
-        )
+        TimelineView(
+            .animation(
+                minimumInterval: 1.0 / 24.0,
+                paused: paused || reduceMotion || scenePhase != .active
+            )
+        ) { timeline in
+            MeshGradient(
+                width: 3,
+                height: 3,
+                points: points(at: timeline.date),
+                colors: colors
+            )
+        }
         .overlay {
             // A faint grain keeps the large flat mesh from banding.
             Rectangle()
@@ -47,6 +56,30 @@ struct Backdrop: View {
                 .allowsHitTesting(false)
         }
         .ignoresSafeArea()
+    }
+
+    /// The nine mesh points, with the inner ones drifting slowly in a loop.
+    private func points(at date: Date) -> [SIMD2<Float>] {
+        let t = reduceMotion ? 0 : date.timeIntervalSinceReferenceDate
+
+        func drift(_ speed: Double, _ phase: Double, _ size: Double) -> Float {
+            Float(sin(t * speed + phase) * size)
+        }
+
+        return [
+            SIMD2<Float>(0, 0),
+            SIMD2<Float>(0.5 + drift(0.10, 0.0, 0.06), 0),
+            SIMD2<Float>(1, 0),
+            SIMD2<Float>(0, 0.5 + drift(0.08, 1.2, 0.07)),
+            SIMD2<Float>(
+                0.54 + drift(0.12, 2.1, 0.07),
+                0.48 + drift(0.09, 0.4, 0.06)
+            ),
+            SIMD2<Float>(1, 0.55 + drift(0.07, 2.8, 0.06)),
+            SIMD2<Float>(0, 1),
+            SIMD2<Float>(0.45 + drift(0.11, 4.0, 0.08), 1),
+            SIMD2<Float>(1, 1)
+        ]
     }
 }
 

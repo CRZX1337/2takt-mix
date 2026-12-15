@@ -49,6 +49,6 @@ struct GlassSegmented<Value: Hashable>: View {
             }
         }
         .glassEffect(.regular, in: .capsule)
-        .animation(.snappy(duration: 0.28), value: selection)
+        .animation(Theme.spring, value: selection)
     }
 }

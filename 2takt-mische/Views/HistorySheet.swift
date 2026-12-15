@@ -34,19 +34,19 @@ struct HistorySheet: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.snappy(duration: 0.28), value: deleted)
+        .animation(Theme.spring, value: deleted)
         .task(id: deleted?.id) {
             guard deleted != nil else { return }
             try? await Task.sleep(for: .seconds(5))
             guard !Task.isCancelled else { return }
-            withAnimation(.snappy(duration: 0.25)) {
+            withAnimation(Theme.snap) {
                 deleted = nil
             }
         }
         .sensoryFeedback(.impact(flexibility: .soft), trigger: store.records)
         .confirmationDialog("Verlauf löschen?", isPresented: $confirmsClear) {
             Button("Alle löschen", role: .destructive) {
-                withAnimation(.snappy(duration: 0.28)) {
+                withAnimation(Theme.spring) {
                     store.clearAll()
                     deleted = nil
                 }
@@ -304,14 +304,14 @@ struct HistorySheet: View {
     }
 
     private func remove(_ record: MixRecord) {
-        withAnimation(.snappy(duration: 0.28)) {
+        withAnimation(Theme.spring) {
             store.delete(record.id)
             deleted = record
         }
     }
 
     private func undo(_ record: MixRecord) {
-        withAnimation(.snappy(duration: 0.28)) {
+        withAnimation(Theme.spring) {
             store.restore(record)
             deleted = nil
         }

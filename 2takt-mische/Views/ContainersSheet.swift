@@ -124,7 +124,7 @@ struct ContainersSheet: View {
                     .transition(.opacity)
             }
         }
-        .animation(.snappy(duration: 0.25), value: addIssue)
+        .animation(Theme.snap, value: addIssue)
         .onChange(of: newName) { _, _ in addIssue = nil }
         .onChange(of: newCapacity) { _, _ in addIssue = nil }
     }
@@ -143,7 +143,7 @@ struct ContainersSheet: View {
         .glassEffect(.regular.tint(Theme.accentFill).interactive(), in: .circle)
         .disabled(!canAdd)
         .opacity(canAdd ? 1 : 0.45)
-        .animation(.snappy(duration: 0.2), value: canAdd)
+        .animation(Theme.snap, value: canAdd)
         .accessibilityLabel("Behälter hinzufügen")
     }
 
@@ -177,8 +177,8 @@ struct ContainersSheet: View {
                 row(for: item)
             }
         }
-        .animation(.snappy(duration: 0.28), value: store.containers.map(\.id))
-        .animation(.snappy(duration: 0.28), value: editing)
+        .animation(Theme.spring, value: store.containers.map(\.id))
+        .animation(Theme.spring, value: editing)
     }
 
     @ViewBuilder
@@ -313,7 +313,7 @@ struct ContainersSheet: View {
             }
             .padding(.horizontal, 4)
         }
-        .animation(.snappy(duration: 0.25), value: editIssue)
+        .animation(Theme.snap, value: editIssue)
         .onChange(of: editName) { _, _ in editIssue = nil }
     }
 
@@ -369,7 +369,7 @@ struct ContainersSheet: View {
         addIssue = issue
         guard issue == nil else { return }
 
-        withAnimation(.snappy(duration: 0.28)) {
+        withAnimation(Theme.spring) {
             newName = ""
             newCapacity = ""
         }
@@ -378,7 +378,7 @@ struct ContainersSheet: View {
     }
 
     private func beginEdit(_ item: Container) {
-        withAnimation(.snappy(duration: 0.28)) {
+        withAnimation(Theme.spring) {
             editing = item
             editName = item.name
             editIssue = nil
@@ -387,7 +387,7 @@ struct ContainersSheet: View {
     }
 
     private func endEdit() {
-        withAnimation(.snappy(duration: 0.28)) {
+        withAnimation(Theme.spring) {
             editing = nil
             editIssue = nil
         }
@@ -412,7 +412,7 @@ struct ContainersSheet: View {
     }
 
     private func remove(_ item: Container) {
-        withAnimation(.snappy(duration: 0.28)) {
+        withAnimation(Theme.spring) {
             store.delete(item.id)
             if editing?.id == item.id {
                 editing = nil
