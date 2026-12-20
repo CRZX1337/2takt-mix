@@ -7,6 +7,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -73,6 +76,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "$GITHUB_REF_NAME" \
-            build/2TaktMix-unsigned.ipa#2TaktMix-unsigned.ipa \
-            --title "2Takt Mix $GITHUB_REF_NAME" \
-            --generate-notes
+          'build/2TaktMix-unsigned.ipa#2TaktMix-unsigned.ipa' \
+          --title "2Takt Mix $GITHUB_REF_NAME" \
+          --generate-notes \
+          --notes "Unsigned IPA (nicht codesigniert)."
